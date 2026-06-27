@@ -1,0 +1,18 @@
+{
+  "name": "Enterprise Invoice Studio",
+  "short_name": "InvoiceStudio",
+  "description": "Multi-Tenant Invoice and Receipt Management Suite",
+  "start_url": "index.html",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme-color": "#4f46e5",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/5761/5761332.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

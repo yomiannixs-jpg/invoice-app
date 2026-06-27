@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enterprise Multi-Tenant Invoice &amp; Receipt Studio</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#4f46e5">
+    <style>
+        :root {
+            --sidebar-width: 380px;
+            --bg-workspace: #f1f5f9;
+            --tenant-primary: #0f2c59;
+            --tenant-secondary: #3f72af;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-workspace);
+            color: #1e293b;
+            display: flex;
+            min-height: 100vh;
+        }
+
+        /* SIDEBAR INTERFACE */
+        #control-sidebar {
+            width: var(--sidebar-width);
+            background-color: #0f172a;
+            color: #f8fafc;
+            padding: 20px;
+            position: fixed;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            overflow-y: auto;
+            z-index: 10;
+            box-shadow: 5px 0 15px rgba(0,0,0,0.15);
+            border-right: 1px solid #1e293b;
+        }
+
+        .sidebar-section {
+            background-color: #1e293b;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border: 1px solid #334155;
+        }
+
+        h3 {
+            font-size: 14px;
+            color: #38bdf8;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 12px;
+            border-bottom: 1px solid #334155;
+            padding-bottom: 5px;
+        }
+
+        .form-group {
+            margin-bottom: 12px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 11px;
+            font-weight: 600;
+            margin-bottom: 4px;
+            color: #94a3b8;
+            text-transform: uppercase;
+        }
+
+        .form-group input, .form-group select, .form-group textarea {
+            width: 100%;
+            padding: 8px 10px;
+            background-color: #090d16;
+            border: 1px solid #334155;
+            border-radius: 6px;
+            color: #ffffff;
+            font-size: 13px;
+        }
+
+        .form-group input:focus, .form-group select:focus {
+            outline: none;
+            border-color: #38bdf8;
+        }
+
+        .inline-inputs {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 8px;
+            margin-bottom: 6px;
+        }
+
+        button.btn {
+            width: 100%;
+            padding: 9px;
+            border: none;
+            border-radius: 6px;
+            font-weight: 600;
+            font-size: 13px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .btn-add { background-color: #334155; color: #f8fafc; margin-top: 5px; }
+        .btn-add:hover { background-color: #475569; }
+        .btn-create { background-color: #38bdf8; color: #0f172a; margin-top: 5px; }
+        .btn-create:hover { background-color: #7dd3fc; }
+        .btn-print { background-color: #22c55e; color: white; font-size: 14px; margin-top: 15px; }
+        .btn-print:hover { background-color: #16a34a; }
+
+        /* LIVE PREVIEW ENGINE SCREEN */
+        #preview-workspace {
+            margin-left: var(--sidebar-width);
+            flex-grow: 1;
+            padding: 40px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .document-wrapper {
+            width: 100%;
+            max-width: 800px;
+            margin-bottom: 40px;
+        }
+
+        .receipt-card {
+            background-color: #ffffff;
+            padding: 40px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.05);
+            position: relative;
+            transition: all 0.3s ease;
+        }
+
+        .receipt-card.layout-corporate { border-top: 10px solid var(--tenant-primary); border-radius: 0; }
+        .receipt-card.layout-modern { border-radius: 16px; border: 1px solid #e2e8f0; }
+        .receipt-card.layout-minimalist { border-left: 8px solid var(--tenant-primary); border-radius: 4px; }
+
+        .generated-logo-container {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .dynamic-badge {
+            width: 55px;
+            height: 55px;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            font-size: 22px;
+            text-transform: uppercase;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.08);
+        }
+        .layout-corporate .dynamic-badge { border-radius: 8px; background: linear-gradient(135deg, var(--tenant-primary), var(--tenant-secondary)); }
+        .layout-modern .dynamic-badge { border-radius: 50%; background-color: var(--tenant-primary); }
+        .layout-minimalist .dynamic-badge { border-radius: 0; background-color: #111827; border-bottom: 4px solid var(--tenant-primary); }
+
+        .doc-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 35px; }
+        .company-meta-block h2 { font-size: 20px; color: #1e293b; margin: 0 0 4px 0; }
+        .company-meta-block p { margin: 2px 0; font-size: 12px; color: #64748b; }
+        
+        .title-block { text-align: right; }
+        .title-block h1 { font-size: 26px; font-weight: 700; }
+        .title-block p { font-size: 13px; color: #64748b; margin-top: 4px; }
+
+        .doc-meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 30px; background-color: #f8fafc; padding: 15px; border-radius: 6px; font-size: 13px; }
+        .right-align { text-align: right; }
+
+        table.items-table { width: 100%; border-collapse: collapse; margin-bottom: 30px; }
+        table.items-table th { padding: 10px 12px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; text-align: left; }
+        table.items-table td { padding: 12px; font-size: 14px; border-bottom: 1px solid #e2e8f0; }
+
+        .layout-corporate th { background-color: var(--tenant-primary); color: white; }
+        .layout-modern th { border-bottom: 2px solid var(--tenant-primary); color: var(--tenant-primary); background: transparent; }
+        .layout-minimalist th { background-color: #f1f5f9; color: #334155; border: 1px solid #e2e8f0; }
+
+        .total-row td { font-weight: bold; font-size: 16px; border-bottom: 2px double var(--tenant-primary); border-top: 1px solid var(--tenant-primary); background-color: #f8fafc; }
+
+        .notes-card { background-color: rgba(0,0,0,0.01); border: 1px dashed #cbd5e1; padding: 12px; border-radius: 6px; font-size: 13px; margin-top: 20px; }
+        .signatures { display: flex; justify-content: space-between; margin-top: 60px; }
+        .sig-box { width: 180px; border-top: 1px solid #cbd5e1; text-align: center; font-size: 12px; padding-top: 6px; color: #64748b; }
+        
+        .tag-copy { position: absolute; top: 15px; right: 20px; font-size: 10px; font-weight: bold; text-transform: uppercase; background-color: #f1f5f9; padding: 2px 6px; border-radius: 4px; border: 1px solid #e2e8f0; color: #64748b; }
+        .duplicate-tint { background-color: #fffef2 !important; }
+
+        /* ADVANCED PRINT ENGINE & PDF OPTIMIZATION STYLES */
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 0mm; /* Strips browser-enforced header URLs and dates */
+            }
+            body {
+                background-color: #ffffff !important;
+                color: #000000 !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+            #control-sidebar { 
+                display: none !important; /* Completely hide sidebar controller */
+            }
+            #preview-workspace { 
+                margin-left: 0 !important; 
+                padding: 0 !important; 
+                width: 100% !important;
+            }
+            .document-wrapper { 
+                page-break-after: always; /* Force separate pages for Original and Carbon copies */
+                box-shadow: none !important; 
+                margin: 0 !important;
+                padding: 20mm !important; /* Professional bounding box spacing for PDF outputs */
+                width: 100% !important;
+                max-width: none !important;
+            }
+            .receipt-card {
+                box-shadow: none !important;
+                border: none !important;
+                padding: 0 !important;
+            }
+            /* Re-enforce borders and colored elements hidden by default browser profiles */
+            .receipt-card.layout-corporate { border-top: 8px solid var(--tenant-primary) !important; }
+            .receipt-card.layout-minimalist { border-left: 6px solid var(--tenant-primary) !important; }
+            .layout-corporate th { background-color: var(--tenant-primary) !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .layout-minimalist th { background-color: #f1f5f9 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .duplicate-tint { background-color: #fffef2 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="control-sidebar">
+        <div class="sidebar-section">
+            <h3>1. Add / Select Organization</h3>
+            <div class="form-group">
+                <label>Active Profile</label>
+                <select id="select-tenant" onchange="loadTenantProfile()"></select>
+            </div>
+            <hr style="border-color:#334155; margin:12px 0;">
+            <div class="form-group">
+                <label>New Organization Name</label>
+                <input type="text" id="new-tenant-name" placeholder="e.g. Acme Ventures Ltd">
+            </div>
+            <div class="form-group">
+                <label>Branding Style Motif</label>
+                <select id="new-tenant-layout">
+                    <option value="corporate">Traditional Corporate Border</option>
+                    <option value="modern">Modern Rounded Minimalist</option>
+                    <option value="minimalist">Clean Solid Accent Bar</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Primary Brand Color</label>
+                <input type="color" id="new-tenant-color" value="#4f46e5">
+            </div>
+            <div class="form-group">
+                <label>Office Address Location</label>
+                <input type="text" id="new-tenant-address" value="Lagos State University (LASU) Campus Office, Ojo, Lagos.">
+            </div>
+            <div class="form-group">
+                <label>Contact Lines</label>
+                <input type="text" id="new-tenant-contact" value="08081122337, 08087156505">
+            </div>
+            <button class="btn btn-create" onclick="registerNewTenant()">Generate &amp; Apply Profile</button>
+        </div>
+
+        <div class="sidebar-section">
+            <h3>2. Document Metadata</h3>
+            <div class="form-group">
+                <label>Document Type</label>
+                <select id="doc-type" onchange="renderEngine()">
+                    <option value="RECEIPT">Official Receipt</option>
+                    <option value="INVOICE">Commercial Invoice</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Reference Code ID</label>
+                <input type="text" id="doc-ref" value="PJ/2026/0894" oninput="renderEngine()">
+            </div>
+            <div class="form-group">
+                <label>Transaction Date</label>
+                <input type="date" id="doc-date" value="2026-06-27" onchange="renderEngine()">
+            </div>
+            <div class="form-group">
+                <label>Recipient / Client</label>
+                <textarea id="doc-client" rows="2" oninput="renderEngine()">LASU Student Delegation / Organizers&#10;Ojo, Lagos State, Nigeria.</textarea>
+            </div>
+            <div class="form-group">
+                <label>Subject Description / Project</label>
+                <input type="text" id="doc-purpose" value="A Day Camp (Sports) - LASU Students Hangout" oninput="renderEngine()">
+            </div>
+        </div>
+
+        <div class="sidebar-section">
+            <h3>3. Line Item Matrix</h3>
+            <div id="items-box"></div>
+            <button class="btn btn-add" onclick="addLineItem()">+ Add Row Specification</button>
+        </div>
+
+        <div class="sidebar-section">
+            <h3>4. Internal Notes</h3>
+            <div class="form-group">
+                <label>Audit Details / Logs</label>
+                <textarea id="doc-notes" rows="2" oninput="renderEngine()">Attendance Summary (Total: 30 Participants)&#10;Club Attendees: 22 | Leaders: 3 | Work Crew: 2 | Assignment Team: 3</textarea>
+            </div>
+        </div>
+
+        <button class="btn btn-print" onclick="triggerSystemPrintEngine()">Generate &amp; Save PDF Document</button>
+    </div>
+
+    <div id="preview-workspace">
+        <div class="document-wrapper" id="original-view"></div>
+        <div class="document-wrapper" id="duplicate-view"></div>
+    </div>
+
+    <script>
+        let tenantDatabase = {
+            "pj_logistics": {
+                name: "PJ Planning & Logistic Services",
+                layout: "corporate",
+                color: "#0f2c59",
+                secondaryColor: "#3f72af",
+                address: "Lagos State University (LASU) Campus Office, Ojo, Lagos, Nigeria.",
+                contact: "08081122337, 08087156505"
+            }
+        };
+
+        let currentTenantKey = "pj_logistics";
+
+        let invoiceItems = [
+            { desc: "Facility / Venue Rental", amt: 35000 },
+            { desc: "Logistics and Coordination", amt: 85000 },
+            { desc: "Catering / Feeding Services", amt: 150000 },
+            { desc: "Printing Works", amt: 30000 }
+        ];
+
+        function computeLogoInitials(name) {
+            let parts = name.trim().split(/\s+/);
+            if (parts.length >= 2) {
+                return (parts[0][0] + parts[1][0]).toUpperCase();
+            }
+            return parts[0] ? parts[0].substring(0, 2).toUpperCase() : "FX";
+        }
+
+        function populateTenantDropdown() {
+            const dropdown = document.getElementById('select-tenant');
+            dropdown.innerHTML = '';
+            for (let key in tenantDatabase) {
+                let option = document.createElement('option');
+                option.value = key;
+                option.textContent = tenantDatabase[key].name;
+                if (key === currentTenantKey) option.selected = true;
+                dropdown.appendChild(option);
+            }
+        }
+
+        function registerNewTenant() {
+            const name = document.getElementById('new-tenant-name').value.trim();
+            const layout = document.getElementById('new-tenant-layout').value;
+            const color = document.getElementById('new-tenant-color').value;
+            const address = document.getElementById('new-tenant-address').value;
+            const contact = document.getElementById('new-tenant-contact').value;
+
+            if(!name) {
+                alert("Please declare a distinct organization name.");
+                return;
+            }
+
+            let generatedKey = "tenant_" + Date.now();
+            tenantDatabase[generatedKey] = {
+                name: name,
+                layout: layout,
+                color: color,
+                secondaryColor: color + "cc",
+                address: address,
+                contact: contact
+            };
+
+            currentTenantKey = generatedKey;
+            populateTenantDropdown();
+            renderEngine();
+            document.getElementById('new-tenant-name').value = '';
+        }
+
+        function loadTenantProfile() {
+            currentTenantKey = document.getElementById('select-tenant').value;
+            renderEngine();
+        }
+
+        function buildSidebarItems() {
+            const container = document.getElementById('items-box');
+            container.innerHTML = '';
+            invoiceItems.forEach((item, index) => {
+                let div = document.createElement('div');
+                div.className = 'inline-inputs';
+                div.innerHTML = `
+                    <input type="text" value="${item.desc}" placeholder="Description" oninput="modifyItemValue(${index}, 'desc', this.value)">
+                    <input type="number" value="${item.amt}" placeholder="Cost" oninput="modifyItemValue(${index}, 'amt', this.value)">
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function modifyItemValue(index, property, value) {
+            if (property === 'amt') {
+                invoiceItems[index][property] = parseFloat(value) || 0;
+            } else {
+                invoiceItems[index][property] = value;
+            }
+            renderEngine();
+        }
+
+        function addLineItem() {
+            invoiceItems.push({ desc: "", amt: 0 });
+            buildSidebarItems();
+            renderEngine();
+        }
+
+        function generateDocumentMarkup(tenant, copyLabel) {
+            const docType = document.getElementById('doc-type').value;
+            const refNo = document.getElementById('doc-ref').value;
+            const rawDate = document.getElementById('doc-date').value;
+            const formattedDate = rawDate ? new Date(rawDate).toLocaleDateString('en-GB') : "N/A";
+            const client = document.getElementById('doc-client').value.replace(/\n/g, '<br>');
+            const purpose = document.getElementById('doc-purpose').value;
+            const notes = document.getElementById('doc-notes').value.replace(/\n/g, '<br>');
+
+            const initials = computeLogoInitials(tenant.name);
+
+            let rowElements = '';
+            let grossSum = 0;
+            invoiceItems.forEach((item, i) => {
+                grossSum += item.amt;
+                rowElements += `
+                    <tr>
+                        <td>${i + 1}</td>
+                        <td>${item.desc || 'Service Asset Rendered'}</td>
+                        <td class="text-right">₦${item.amt.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+                    </tr>
+                `;
+            });
+
+            return `
+                <span class="tag-copy">${copyLabel} Copy</span>
+                <div class="doc-header">
+                    <div class="generated-logo-container">
+                        <div class="dynamic-badge">${initials}</div>
+                        <div class="company-meta-block">
+                            <h2>${tenant.name}</h2>
+                            <p>${tenant.address}</p>
+                            <p><strong>Tel:</strong> ${tenant.contact}</p>
+                        </div>
+                    </div>
+                    <div class="title-block">
+                        <h1 style="color: ${tenant.color};">${docType}</h1>
+                        <p>Reference: <strong>${refNo}</strong></p>
+                    </div>
+                </div>
+
+                <div class="doc-meta-grid">
+                    <div>
+                        <p style="color:#64748b; font-weight:600; text-transform:uppercase; font-size:10px;">Date of Transaction</p>
+                        <p style="font-weight:500; margin-bottom:10px;">${formattedDate}</p>
+                        <p style="color:#64748b; font-weight:600; text-transform:uppercase; font-size:10px;">Project Activity</p>
+                        <p style="font-weight:500;">${purpose}</p>
+                    </div>
+                    <div class="right-align">
+                        <p style="color:#64748b; font-weight:600; text-transform:uppercase; font-size:10px;">Recipient Target Account</p>
+                        <p style="font-weight:500;">${client}</p>
+                    </div>
+                </div>
+
+                <table class="items-table">
+                    <thead>
+                        <tr>
+                            <th style="width:8%;">S/N</th>
+                            <th>Description Matrix</th>
+                            <th class="text-right" style="width:25%;">Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${rowElements}
+                        <tr class="total-row">
+                            <td></td>
+                            <td>Total Aggregate Value Certified</td>
+                            <td class="text-right">₦${grossSum.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                ${notes ? `<div class="notes-card"><strong>Logistical Parameters &amp; Verification Audit Notes:</strong><br>${notes}</div>` : ''}
+
+                <div class="signatures">
+                    <div class="sig-box">${copyLabel === 'Audit' ? 'Internal Accounts Auditor' : 'Authorized Signatory'}</div>
+                    <div class="sig-box">Payer Representative</div>
+                </div>
+            `;
+        }
+
+        function renderEngine() {
+            const tenant = tenantDatabase[currentTenantKey];
+            document.documentElement.style.setProperty('--tenant-primary', tenant.color);
+            document.documentElement.style.setProperty('--tenant-secondary', tenant.secondaryColor);
+
+            const originalPane = document.getElementById('original-view');
+            const duplicatePane = document.getElementById('duplicate-view');
+
+            originalPane.innerHTML = `<div class="receipt-card layout-${tenant.layout}">${generateDocumentMarkup(tenant, 'Original')}</div>`;
+            duplicatePane.innerHTML = `<div class="receipt-card layout-${tenant.layout} duplicate-tint">${generateDocumentMarkup(tenant, 'Audit')}</div>`;
+        }
+
+        // Programmatic execution engine to systematically update document headers dynamically before generating PDF
+        function triggerSystemPrintEngine() {
+            const tenant = tenantDatabase[currentTenantKey];
+            const docType = document.getElementById('doc-type').value;
+            const refNo = document.getElementById('doc-ref').value;
+            
+            // Re-label the temporary browser window title so Chrome suggests a clean, descriptive PDF name automatically
+            const originalTitle = document.title;
+            document.title = `${tenant.name}_${docType}_${refNo}`;
+            
+            // Execute native engine print
+            window.print();
+            
+            // Restore context cleanly
+            document.title = originalTitle;
+        }
+
+        populateTenantDropdown();
+        buildSidebarItems();
+        renderEngine();
+
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('sw.js')
+                    .then(reg => console.log('Service Worker Active'))
+                    .catch(err => console.error('Fault:', err));
+            });
+        }
+    </script>
+</body>
+</html>
